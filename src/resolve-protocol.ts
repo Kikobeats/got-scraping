@@ -71,46 +71,50 @@ const createCaches = () => ({
 });
 
 type ProtocolCaches = ReturnType<typeof createCaches>;
+type ProtocolCacheStore = QuickLRU<string, ProtocolCaches>;
 
-// When `sessionData` is not provided, got-scraping previously used a single global
-// `resolveAlpnQueue`. That queue key does not include the proxy URL, so a hanging
-// proxy CONNECT/ALPN resolve could poison retries that rotate proxies.
+// http2-wrapper's ALPN resolve queue is keyed by target host/port only (no proxy URL).
+// A hanging CONNECT/ALPN resolve must not poison later requests that rotate to another proxy.
 //
-// We keep this intentionally simple (got-scraping is EOL): use a bounded per-proxy cache.
-const PROTOCOL_CACHE_BY_PROXY_URL = new QuickLRU<string, ProtocolCaches>({ maxSize: 100 });
-
-const defaults = createCaches();
+// Scope caches by a hash of the raw proxyUrl string (including credentials, since some
+// providers rotate upstreams based on username/password/session) without storing secrets
+// in cleartext. Keep this intentionally simple (got-scraping is EOL).
+const PROTOCOL_CACHE_BY_PROXY_URL: ProtocolCacheStore = new QuickLRU({ maxSize: 100 });
 
 export interface ProtocolCache {
-    protocolCache?: typeof defaults.protocolCache;
-    resolveAlpnQueue?: typeof defaults.resolveAlpnQueue;
+    /**
+     * Per-proxy ALPN caches for this session.
+     * Always keyed by proxyUrl hash — never share one resolveAlpnQueue across proxies.
+     */
+    protocolCachesByProxyUrl?: ProtocolCacheStore;
+    /** @deprecated Kept for backwards compatibility; unused after per-proxy isolation. */
+    protocolCache?: QuickLRU<string, string>;
+    /** @deprecated Kept for backwards compatibility; unused after per-proxy isolation. */
+    resolveAlpnQueue?: Map<string, Promise<unknown>>;
 }
 
+const getCachesForProxyUrl = (proxyUrl: string, store: ProtocolCacheStore): ProtocolCaches => {
+    // Use the raw input string to avoid throwing here when `proxyUrl` is invalid.
+    // (Invalid `proxyUrl` will still fail later when we actually try to use it.)
+    const cacheKey = createHash('sha256').update(proxyUrl).digest('hex');
+    const perProxyCaches = store.get(cacheKey) ?? createCaches();
+    store.set(cacheKey, perProxyCaches);
+    return perProxyCaches;
+};
+
 export const createResolveProtocol = (proxyUrl: string, sessionData?: ProtocolCache, timeout?: number): ResolveProtocolFunction => {
-    let { protocolCache, resolveAlpnQueue } = defaults;
+    let store = PROTOCOL_CACHE_BY_PROXY_URL;
 
     if (sessionData) {
-        if (!sessionData.protocolCache || !sessionData.resolveAlpnQueue) {
-            Object.assign(sessionData, createCaches());
+        // sessionToken path: sessionData is a truthy `{}`. #170 only isolated the nullish path,
+        // so sticky sessions still shared one resolveAlpnQueue across rotated proxyUrls.
+        if (!sessionData.protocolCachesByProxyUrl) {
+            sessionData.protocolCachesByProxyUrl = new QuickLRU({ maxSize: 100 });
         }
-
-        protocolCache = sessionData.protocolCache!;
-        resolveAlpnQueue = sessionData.resolveAlpnQueue!;
-    } else {
-        // Scope the ALPN resolve queue to the proxy URL so a hung proxy doesn't block resolution through other proxies.
-        // IMPORTANT: Do not use `URL.href` here because it includes credentials (username/password).
-        // Keeping secrets in long-lived global caches increases exposure (heap dumps, logs, etc).
-        //
-        // We still want to isolate caches for different "proxy identities" (including credentials) because some
-        // providers rotate upstreams based on username/password/session. Use a stable hash of the canonicalized URL
-        // so we keep isolation without storing secrets in cleartext.
-        // Use the raw input string to avoid throwing here when `proxyUrl` is invalid.
-        // (Invalid `proxyUrl` will still fail later when we actually try to use it.)
-        const cacheKey = createHash('sha256').update(proxyUrl).digest('hex');
-        const perProxyCaches = PROTOCOL_CACHE_BY_PROXY_URL.get(cacheKey) ?? createCaches();
-        PROTOCOL_CACHE_BY_PROXY_URL.set(cacheKey, perProxyCaches);
-        ({ protocolCache, resolveAlpnQueue } = perProxyCaches);
+        store = sessionData.protocolCachesByProxyUrl;
     }
+
+    const { protocolCache, resolveAlpnQueue } = getCachesForProxyUrl(proxyUrl, store);
 
     const connectWithProxy: ResolveProtocolConnectFunction = async (pOptions, pCallback) => {
         return connect(proxyUrl, pOptions, pCallback);
