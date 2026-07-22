@@ -2,7 +2,7 @@
   "name": "@kikobeats/got-scraping",
   "description": "HTTP client made for scraping based on got.",
   "homepage": "https://github.com/Kikobeats/got-scraping#readme",
-  "version": "4.2.0",
+  "version": "4.3.0",
   "types": "./dist/index.d.ts",
   "main": "./dist/index.js",
   "exports": {
