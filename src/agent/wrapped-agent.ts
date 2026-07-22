@@ -141,6 +141,7 @@ export class WrappedAgent<T extends HttpAgent> implements HttpAgent {
     }
 
     createConnection(options: NetConnectOpts, callback?: (err: Error | null, stream: Duplex) => void): Duplex {
+        // @ts-expect-error @types/node has incorrect types
         return this.agent.createConnection(options, callback);
     }
 

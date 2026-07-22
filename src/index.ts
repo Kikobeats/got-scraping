@@ -68,6 +68,7 @@ const gotScraping = originalGot.extend({
     },
     hooks: {
         init,
+        // @ts-expect-error got types beforeRequest options as NormalizedOptions; our hooks are written against Options
         beforeRequest,
         beforeRedirect,
     },
