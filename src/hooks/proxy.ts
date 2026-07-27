@@ -1,7 +1,7 @@
 import { Options, type Agents } from 'got';
 import http2, { auto } from 'http2-wrapper';
 import { URL } from 'node:url';
-import { HttpProxyAgent, HttpRegularProxyAgent, HttpsProxyAgent } from '../agent/h1-proxy-agent.js';
+import { getPort, HttpProxyAgent, HttpRegularProxyAgent, HttpsProxyAgent } from '../agent/h1-proxy-agent.js';
 import { TransformHeadersAgent } from '../agent/transform-headers-agent.js';
 import { buildBasicAuthHeader } from '../auth.js';
 
@@ -75,9 +75,13 @@ export async function getAgents(parsedProxyUrl: URL, rejectUnauthorized: boolean
         let alpnProtocol = 'http/1.1';
 
         try {
+            // WHATWG URL.port is "" for default ports (443 for https:).
+            // resolveProtocol does not apply http2.auto()'s `port || 443` default,
+            // so an empty string throws ERR_SOCKET_BAD_PORT and was swallowed below
+            // as "no h2" — silently disabling Http2OverHttp2 for standard HTTPS proxies.
             const result = await auto.resolveProtocol({
                 host: parsedProxyUrl.hostname,
-                port: parsedProxyUrl.port,
+                port: getPort(parsedProxyUrl),
                 rejectUnauthorized,
                 ALPNProtocols: ['h2', 'http/1.1'],
                 servername: parsedProxyUrl.hostname,
