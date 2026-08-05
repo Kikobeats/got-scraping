@@ -75,10 +75,6 @@ export async function getAgents(parsedProxyUrl: URL, rejectUnauthorized: boolean
         let alpnProtocol = 'http/1.1';
 
         try {
-            // WHATWG URL.port is "" for default ports (443 for https:).
-            // resolveProtocol does not apply http2.auto()'s `port || 443` default,
-            // so an empty string throws ERR_SOCKET_BAD_PORT and was swallowed below
-            // as "no h2" — silently disabling Http2OverHttp2 for standard HTTPS proxies.
             const result = await auto.resolveProtocol({
                 host: parsedProxyUrl.hostname,
                 port: getPort(parsedProxyUrl),

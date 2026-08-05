@@ -1,6 +1,7 @@
 import { Options } from 'got';
 import http2 from 'http2-wrapper';
 import { URL } from 'node:url';
+import { getPort } from '../agent/h1-proxy-agent.js';
 import type { Context } from '../context.js';
 import { createResolveProtocol } from '../resolve-protocol.js';
 
@@ -79,7 +80,7 @@ export async function browserHeadersHook(options: Options): Promise<void> {
     if (url.protocol === 'https:') {
         alpnProtocol = (await resolveProtocol({
             host: url.hostname,
-            port: url.port || 443,
+            port: getPort(url),
             rejectUnauthorized: false,
             ALPNProtocols: ['h2', 'http/1.1'],
             servername: url.hostname,

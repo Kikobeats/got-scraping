@@ -164,7 +164,6 @@ describe('Proxy', () => {
         });
 
         test('should resolve HTTPS proxy ALPN using default port 443', async (t) => {
-            // WHATWG URL.port is "" for https://host and https://host:443
             options.context.proxyUrl = 'https://localhost';
             const spy = vi.spyOn(http2.auto, 'resolveProtocol')
                 .mockResolvedValueOnce({ alpnProtocol: 'h2' });
@@ -178,15 +177,15 @@ describe('Proxy', () => {
             t.expect(options.agent.http2).toBeInstanceOf(Http2OverHttp2);
         });
 
-        test('should resolve HTTPS proxy ALPN when URL includes explicit :443', async (t) => {
-            options.context.proxyUrl = 'https://localhost:443';
+        test('should resolve HTTPS proxy ALPN using an explicit non-default port', async (t) => {
+            options.context.proxyUrl = 'https://localhost:8443';
             const spy = vi.spyOn(http2.auto, 'resolveProtocol')
                 .mockResolvedValueOnce({ alpnProtocol: 'h2' });
 
             await proxyHook(options);
 
             t.expect(spy).toHaveBeenCalledWith(t.expect.objectContaining({
-                port: 443,
+                port: 8443,
             }));
             t.expect(options.agent.http2).toBeInstanceOf(Http2OverHttp2);
         });
