@@ -7,6 +7,9 @@ import { test, describe, beforeAll, afterAll } from 'vitest';
 import { gotScraping, type OptionsInit } from '../src/index.js';
 
 import { startDummyServer } from './helpers/dummy-server.js';
+import { startTlsServer, type TlsServer } from './helpers/tls-server.js';
+
+interface TlsVersionResponse { tlsVersion: string }
 
 const getPort = (server: TCPServer) => (server.address() as AddressInfo).port;
 const testWithApifyProxy = process.env.APIFY_PROXY_PASSWORD ? test : test.skip;
@@ -16,14 +19,19 @@ const testWithApifyProxy = process.env.APIFY_PROXY_PASSWORD ? test : test.skip;
 describe('GotScraping', () => {
     let server: Server;
     let port: number;
+    let tlsV12Server: TlsServer;
+    let tlsV13Server: TlsServer;
 
     beforeAll(async () => {
         server = await startDummyServer();
         port = (server.address() as AddressInfo).port;
+        tlsV12Server = await startTlsServer({ minVersion: 'TLSv1.2', maxVersion: 'TLSv1.2' });
+        tlsV13Server = await startTlsServer({ minVersion: 'TLSv1.3', maxVersion: 'TLSv1.3' });
     });
 
-    afterAll(() => {
+    afterAll(async () => {
         server.close();
+        await Promise.all([tlsV12Server.close(), tlsV13Server.close()]);
     });
 
     test('insecure parser by default', async (t) => {
@@ -339,19 +347,17 @@ describe('GotScraping', () => {
         });
 
         test('should support tls 1.2', async (t) => {
-            const url = 'https://tls-v1-2.badssl.com:1012/';
+            const response = await gotScraping.get(tlsV12Server.url, { responseType: 'json' });
 
-            const response = await gotScraping.get(url);
             t.expect(response.statusCode).toBe(200);
+            t.expect((response.body as TlsVersionResponse).tlsVersion).toBe('TLSv1.2');
         });
 
         test('should support tls 1.3', async (t) => {
-            const url = 'https://www.howsmyssl.com/a/check';
+            const response = await gotScraping.get(tlsV13Server.url, { responseType: 'json' });
 
-            const response = await gotScraping.get(url, { responseType: 'json' });
             t.expect(response.statusCode).toBe(200);
-            // @ts-expect-error FIXME
-            t.expect(response.body.tls_version).toBe('TLS 1.3');
+            t.expect((response.body as TlsVersionResponse).tlsVersion).toBe('TLSv1.3');
         });
     });
 
@@ -596,24 +602,19 @@ describe('GotScraping', () => {
             });
 
             test('should support tls 1.2', async (t) => {
-                const url = 'https://tls-v1-2.badssl.com:1012/';
-                const stream = gotScraping.stream(url);
+                const stream = gotScraping.stream(tlsV12Server.url);
                 const [response] = await once(stream, 'response');
+
                 t.expect(response.statusCode).toBe(200);
+                t.expect(JSON.parse(await getStream(response)).tlsVersion).toBe('TLSv1.2');
             });
 
             test('should support tls 1.3', async (t) => {
-                const url = 'https://www.howsmyssl.com/a/check';
-                const stream = await gotScraping.stream(url);
+                const stream = gotScraping.stream(tlsV13Server.url);
                 const [response] = await once(stream, 'response');
-                response.setEncoding('utf-8');
-                const chunks = [];
-                for await (const chunk of response) {
-                    chunks.push(chunk);
-                }
-                const responseBody = chunks.join();
+
                 t.expect(response.statusCode).toBe(200);
-                t.expect(JSON.parse(responseBody).tls_version).toBe('TLS 1.3');
+                t.expect(JSON.parse(await getStream(response)).tlsVersion).toBe('TLSv1.3');
             });
         });
     });
