@@ -2,7 +2,7 @@
   "name": "@kikobeats/got-scraping",
   "description": "HTTP client built on got for web scraping with browser-like headers, HTTP/2, TLS fingerprinting, and proxy support.",
   "homepage": "https://github.com/Kikobeats/got-scraping#readme",
-  "version": "4.3.0",
+  "version": "4.3.1",
   "types": "./dist/index.d.ts",
   "main": "./dist/index.js",
   "exports": {

@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [4.3.1](https://github.com/Kikobeats/got-scraping/compare/v4.3.0...v4.3.1) (2026-08-05)
+
+
+### Bug Fixes
+
+* default HTTPS proxy port for ALPN protocol detection ([#2](https://github.com/Kikobeats/got-scraping/issues/2)) ([a17dc0b](https://github.com/Kikobeats/got-scraping/commit/a17dc0b145ff156babbbacf4b5332715bdd4d40e))
+
 ## [4.3.0](https://github.com/Kikobeats/got-scraping/compare/v3.2.6-beta.0...v4.3.0) (2026-07-22)
 
 
