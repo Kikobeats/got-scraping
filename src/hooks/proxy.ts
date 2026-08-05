@@ -1,7 +1,7 @@
 import { Options, type Agents } from 'got';
 import http2, { auto } from 'http2-wrapper';
 import { URL } from 'node:url';
-import { HttpProxyAgent, HttpRegularProxyAgent, HttpsProxyAgent } from '../agent/h1-proxy-agent.js';
+import { getPort, HttpProxyAgent, HttpRegularProxyAgent, HttpsProxyAgent } from '../agent/h1-proxy-agent.js';
 import { TransformHeadersAgent } from '../agent/transform-headers-agent.js';
 import { buildBasicAuthHeader } from '../auth.js';
 
@@ -77,14 +77,18 @@ export async function getAgents(parsedProxyUrl: URL, rejectUnauthorized: boolean
         try {
             const result = await auto.resolveProtocol({
                 host: parsedProxyUrl.hostname,
-                port: parsedProxyUrl.port,
+                port: getPort(parsedProxyUrl),
                 rejectUnauthorized,
                 ALPNProtocols: ['h2', 'http/1.1'],
                 servername: parsedProxyUrl.hostname,
             });
 
             alpnProtocol = result.alpnProtocol;
-        } catch {
+        } catch (error) {
+            // An invalid port is our bug, not an unsupported proxy.
+            if ((error as NodeJS.ErrnoException).code === 'ERR_SOCKET_BAD_PORT') {
+                throw error;
+            }
             // Some proxies don't support CONNECT protocol, use http/1.1
         }
 

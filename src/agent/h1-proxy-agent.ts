@@ -15,7 +15,7 @@ const initialize = (self: http.Agent & { proxy: URL }, options: AgentOptions) =>
     self.proxy = typeof options.proxy === 'string' ? new URL(options.proxy) : options.proxy;
 };
 
-const getPort = (url: URL): number => {
+export const getPort = (url: URL): number => {
     if (url.port !== '') {
         return Number(url.port);
     }
