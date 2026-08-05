@@ -62,8 +62,10 @@ export const startTlsServer = async (options: https.ServerOptions = {}): Promise
         res.end(JSON.stringify({ tlsVersion: (req.socket as TLSSocket).getProtocol() }));
     });
 
+    // Listen on every interface: Node 18 resolves `localhost` to ::1 first and has no
+    // autoSelectFamily fallback, so binding 127.0.0.1 only would refuse the connection.
     await new Promise<void>((resolve) => {
-        server.listen(0, '127.0.0.1', resolve);
+        server.listen(0, resolve);
     });
 
     return {
