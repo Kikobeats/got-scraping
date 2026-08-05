@@ -189,5 +189,22 @@ describe('Proxy', () => {
             }));
             t.expect(options.agent.http2).toBeInstanceOf(Http2OverHttp2);
         });
+
+        test('should rethrow ERR_SOCKET_BAD_PORT instead of downgrading to http/1.1', async (t) => {
+            options.context.proxyUrl = 'https://localhost';
+            const badPort = Object.assign(new Error('Port should be >= 0 and < 65536'), { code: 'ERR_SOCKET_BAD_PORT' });
+            vi.spyOn(http2.auto, 'resolveProtocol').mockRejectedValueOnce(badPort);
+
+            await t.expect(proxyHook(options)).rejects.toThrow('Port should be >= 0 and < 65536');
+        });
+
+        test('should downgrade to http/1.1 when the proxy does not support CONNECT', async (t) => {
+            options.context.proxyUrl = 'https://localhost';
+            vi.spyOn(http2.auto, 'resolveProtocol').mockRejectedValueOnce(new Error('socket hang up'));
+
+            await proxyHook(options);
+
+            t.expect(options.agent.http2).toBeInstanceOf(Http2OverHttps);
+        });
     });
 });

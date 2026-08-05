@@ -84,7 +84,11 @@ export async function getAgents(parsedProxyUrl: URL, rejectUnauthorized: boolean
             });
 
             alpnProtocol = result.alpnProtocol;
-        } catch {
+        } catch (error) {
+            // An invalid port is our bug, not an unsupported proxy.
+            if ((error as NodeJS.ErrnoException).code === 'ERR_SOCKET_BAD_PORT') {
+                throw error;
+            }
             // Some proxies don't support CONNECT protocol, use http/1.1
         }
 
